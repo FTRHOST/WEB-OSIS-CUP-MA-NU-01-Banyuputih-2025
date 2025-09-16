@@ -1,0 +1,5 @@
+{
+  "name": "OSIS CUP MA NU 01 Banyuputih 2025",
+  "description": "A web application to manage the OSIS CUP MA NU 01 Banyuputih 2025 event, including registration, scheduling, leaderboards, and an admin panel for event organizers.",
+  "requestFramePermissions": []
+}
