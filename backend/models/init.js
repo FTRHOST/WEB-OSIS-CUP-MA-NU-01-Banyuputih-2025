@@ -1,6 +1,7 @@
 
 const pool = require('../config/db');
 const { dataLomba, dataPeserta, dataUsers } = require('../data/seedData');
+const bcrypt = require('bcryptjs');
 
 const createTablesQueries = [
     `CREATE TABLE IF NOT EXISTS settings (
@@ -98,14 +99,25 @@ async function initializeDatabase() {
         // Seed users
         const [userRows] = await connection.query('SELECT COUNT(*) as count FROM users');
         if (userRows[0].count === 0) {
-            const userPromises = dataUsers.map(u => {
+            const userPromises = dataUsers.map(async (u) => {
+                const salt = await bcrypt.genSalt(10);
+                const hashedPassword = await bcrypt.hash(u.password, salt);
                 return connection.query(
                     'INSERT INTO users (id, username, password, role, namaLengkap, lombaKoordinatorIds) VALUES (?, ?, ?, ?, ?, ?)',
-                    [u.id, u.username, u.password, u.role, u.namaLengkap, JSON.stringify(u.lombaKoordinatorIds)]
+                    [u.id, u.username, hashedPassword, u.role, u.namaLengkap, JSON.stringify(u.lombaKoordinatorIds)]
                 );
             });
             await Promise.all(userPromises);
-            console.log("User data seeded.");
+            console.log("User data seeded with hashed passwords.");
+        } else {
+            // If users exist, ensure admin password is correct to prevent lockouts
+            const adminUser = dataUsers.find(u => u.id === 1);
+            if (adminUser) {
+                const salt = await bcrypt.genSalt(10);
+                const hashedPassword = await bcrypt.hash(adminUser.password, salt);
+                await connection.query('UPDATE users SET password = ? WHERE id = 1', [hashedPassword]);
+                console.log("Admin user password has been reset to the default in the seed data.");
+            }
         }
         
     } catch (error) {

@@ -1,7 +1,7 @@
-
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
 import { Settings, MedalPoints } from '../types';
 import api from '../services/api';
+import Swal from 'sweetalert2';
 
 const defaultPoints: MedalPoints = {
   emas: 5,
@@ -28,6 +28,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   useEffect(() => {
     const fetchSettings = async () => {
+      setLoading(true);
       try {
         const response = await api.get('/settings');
         setSettings({
@@ -36,11 +37,8 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         });
       } catch (error) {
         console.error("Failed to fetch settings from API", error);
-        // Fallback to localStorage if API fails
-        const storedSettings = localStorage.getItem('appSettings');
-        if (storedSettings) {
-             setSettings(JSON.parse(storedSettings));
-        }
+        // Fallback to default settings on error
+        setSettings(defaultSettings);
       } finally {
         setLoading(false);
       }
@@ -49,19 +47,23 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, []);
 
   const updateSettings = async (newSettings: Partial<Settings>) => {
+    const originalSettings = { ...settings };
     const updatedSettings = { ...settings, ...newSettings };
-    setSettings(updatedSettings);
+    setSettings(updatedSettings); // Optimistic update
+
     try {
-        await api.post('/settings', newSettings);
-        localStorage.setItem('appSettings', JSON.stringify(updatedSettings));
+        const response = await api.post('/settings', newSettings);
+        setSettings(response.data); // Update state with response from server
     } catch (error) {
         console.error("Failed to save settings to API", error);
+        setSettings(originalSettings); // Revert on failure
+        Swal.fire('Error', 'Gagal menyimpan pengaturan.', 'error');
     }
   };
 
   return (
     <SettingsContext.Provider value={{ settings, updateSettings, loading }}>
-      {loading ? <div>Loading Settings...</div> : children}
+      {children}
     </SettingsContext.Provider>
   );
 };

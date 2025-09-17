@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
-import { dataLomba as initialLomba, dataUsers, dataPeserta } from '../../data/data';
 import { Lomba, Pemenang, Peserta, KategoriLomba } from '../../types';
 import Swal from 'sweetalert2';
 import { useAuth } from '../../context/AuthContext';
+import { useData } from '../../context/DataContext';
 import KopPanitia from '../../components/KopSurat';
 import ReactDOMServer from 'react-dom/server';
 import { useSettings } from '../../context/SettingsContext';
@@ -23,19 +23,20 @@ const printStyles = `
 `;
 
 // --- MODAL UNTUK INPUT JUARA ---
-const EditJuaraModal: React.FC<{ lomba: Lomba, onClose: () => void, onSave: (lomba: Lomba) => void }> = ({ lomba, onClose, onSave }) => {
+const EditJuaraModal: React.FC<{ lomba: Lomba, onClose: () => void, onSave: (lombaId: number, pemenang: Pemenang[]) => void }> = ({ lomba, onClose, onSave }) => {
+    const { peserta } = useData();
     const [pemenang, setPemenang] = useState<Pemenang[]>(lomba.pemenang || []);
     const [pesertaLomba, setPesertaLomba] = useState<Peserta[]>([]);
 
     useEffect(() => {
-        setPesertaLomba(dataPeserta.filter(p => p.lomba === lomba.nama));
-    }, [lomba]);
+        setPesertaLomba(peserta.filter(p => p.lomba === lomba.nama));
+    }, [lomba, peserta]);
 
     const handlePemenangSelection = (index: number, pesertaId: string) => {
         const selectedPeserta = pesertaLomba.find(p => p.id.toString() === pesertaId);
         if (selectedPeserta) {
             const newPemenang = [...pemenang];
-            const existingPemenang = { ...newPemenang[index], nama: selectedPeserta.nama, kelas: selectedPeserta.kelas };
+            const existingPemenang = { ...newPemenang[index], nama: selectedPeserta.nama, kelas: selectedPeserta.kelas, peringkat: (index + 1) as (1|2|3) };
             if(!newPemenang[index]) newPemenang[index] = {peringkat: (index + 1) as (1|2|3), nama: '', kelas: ''};
             newPemenang[index] = existingPemenang;
             setPemenang(newPemenang);
@@ -55,7 +56,7 @@ const EditJuaraModal: React.FC<{ lomba: Lomba, onClose: () => void, onSave: (lom
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onSave({ ...lomba, pemenang });
+        onSave(lomba.id, pemenang);
     };
 
     return (
@@ -70,7 +71,7 @@ const EditJuaraModal: React.FC<{ lomba: Lomba, onClose: () => void, onSave: (lom
                         <div key={index} className="flex items-center space-x-2 p-2 border rounded-md dark:border-gray-600">
                             <span className="font-bold">Juara {p.peringkat}</span>
                             <select 
-                                value={dataPeserta.find(pes => pes.nama === p.nama && pes.kelas === p.kelas)?.id || ''}
+                                value={pesertaLomba.find(pes => pes.nama === p.nama && pes.kelas === p.kelas)?.id || ''}
                                 onChange={(e) => handlePemenangSelection(index, e.target.value)} 
                                 required 
                                 className="p-2 border rounded-md dark:bg-gray-700 dark:border-gray-600 flex-grow"
@@ -97,7 +98,7 @@ type LombaFormInputs = { nama: string; kategori: KategoriLomba; isTeam: string; 
 
 const LombaFormModal: React.FC<{
     onClose: () => void;
-    onSave: (lomba: Lomba) => void;
+    onSave: (lomba: Lomba | Omit<Lomba, 'id' | 'pemenang' | 'icon'>) => void;
     lombaToEdit: Lomba | null;
 }> = ({ onClose, onSave, lombaToEdit }) => {
     const { register, handleSubmit, formState: { errors }, reset } = useForm<LombaFormInputs>();
@@ -120,7 +121,7 @@ const LombaFormModal: React.FC<{
     const inputStyles = "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600";
     
     const onSubmit: SubmitHandler<LombaFormInputs> = (data) => {
-        const lombaData: Lomba = {
+        const lombaData = {
             id: isEditMode ? lombaToEdit.id : Date.now(),
             nama: data.nama,
             kategori: data.kategori,
@@ -164,19 +165,12 @@ const LombaFormModal: React.FC<{
 const ManajemenLomba: React.FC = () => {
     const { user } = useAuth();
     const { settings } = useSettings();
-    const [lombaList, setLombaList] = useState<Lomba[]>(() => {
-        const savedLomba = localStorage.getItem('lombaData');
-        return savedLomba ? JSON.parse(savedLomba) : initialLomba;
-    });
+    const { lomba: lombaList, users: dataUsers, peserta: dataPeserta, updateJuara, addLomba, updateLomba, deleteLomba, loading } = useData();
     const [juaraEditingLomba, setJuaraEditingLomba] = useState<Lomba | null>(null);
     const [formModalLomba, setFormModalLomba] = useState<Lomba | null>(null);
     const [isFormModalOpen, setIsFormModalOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<'Semua' | 'Olahraga' | 'Seni'>('Semua');
     const [searchTerm, setSearchTerm] = useState('');
-
-    useEffect(() => {
-        localStorage.setItem('lombaData', JSON.stringify(lombaList));
-    }, [lombaList]);
     
     const userLombas = useMemo(() => {
         if (!user) return [];
@@ -184,7 +178,7 @@ const ManajemenLomba: React.FC = () => {
         const koordinator = dataUsers.find(u => u.id === user.id);
         const userCoordIds = koordinator?.lombaKoordinatorIds || user.lombaKoordinatorIds || [];
         return lombaList.filter(l => l.koordinatorId ? userCoordIds.includes(l.koordinatorId) : userCoordIds.includes(l.id));
-    }, [user, lombaList]);
+    }, [user, lombaList, dataUsers]);
 
     const filteredLombas = useMemo(() => {
         return userLombas
@@ -202,22 +196,23 @@ const ManajemenLomba: React.FC = () => {
         setIsFormModalOpen(false);
     };
 
-    const handleSaveJuara = (updatedLomba: Lomba) => {
-        setLombaList(lombaList.map(l => l.id === updatedLomba.id ? updatedLomba : l));
-        setJuaraEditingLomba(null);
-        Swal.fire('Berhasil!', `Data juara ${updatedLomba.nama} telah diperbarui.`, 'success');
+    const handleSaveJuara = async (lombaId: number, pemenang: Pemenang[]) => {
+        const success = await updateJuara(lombaId, pemenang);
+        if (success) {
+            setJuaraEditingLomba(null);
+        }
     };
 
-    const handleSaveLomba = (lomba: Lomba) => {
-        const isEditing = lombaList.some(l => l.id === lomba.id);
-        if (isEditing) {
-            setLombaList(lombaList.map(l => (l.id === lomba.id ? lomba : l)));
-            Swal.fire('Berhasil!', `Lomba ${lomba.nama} telah diperbarui.`, 'success');
+    const handleSaveLomba = async (lomba: Lomba | Omit<Lomba, 'id' | 'pemenang' | 'icon'>) => {
+        let success = false;
+        if ('id' in lomba) {
+            success = await updateLomba(lomba);
         } else {
-            setLombaList(prev => [...prev, lomba]);
-            Swal.fire('Berhasil!', `Lomba ${lomba.nama} telah ditambahkan.`, 'success');
+            success = await addLomba(lomba);
         }
-        closeFormModal();
+        if (success) {
+            closeFormModal();
+        }
     };
 
     const handleDeleteLomba = (lombaId: number) => {
@@ -233,8 +228,7 @@ const ManajemenLomba: React.FC = () => {
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
-                setLombaList(prev => prev.filter(l => l.id !== lombaId));
-                Swal.fire('Dihapus!', `Lomba ${lombaToDelete?.nama} berhasil dihapus.`, 'success');
+                deleteLomba(lombaId);
             }
         });
     };
@@ -324,6 +318,7 @@ const ManajemenLomba: React.FC = () => {
                 </div>
             </div>
 
+            {loading ? <div className="text-center p-8">Memuat data lomba...</div> :
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredLombas.map(lomba => (
                     <div key={lomba.id} className="bg-white dark:bg-gray-700 rounded-lg shadow-md p-5 flex flex-col justify-between border border-gray-200 dark:border-gray-600 transition-all duration-300 ease-in-out hover:shadow-xl hover:border-green-500">
@@ -334,7 +329,7 @@ const ManajemenLomba: React.FC = () => {
                                     <span className="text-sm font-normal text-gray-500 dark:text-gray-400 ml-2">[{lomba.kategori}]</span>
                                 </h2>
                                  {user?.role === 'admin' && (
-                                    <button onClick={() => openFormModal(lomba)} className="text-xs font-semibold text-red-500 border border-red-500 rounded-md px-3 py-1 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                                    <button onClick={() => openFormModal(lomba)} className="text-xs font-semibold text-blue-500 border border-blue-500 rounded-md px-3 py-1 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                                         edit
                                     </button>
                                  )}
@@ -371,6 +366,7 @@ const ManajemenLomba: React.FC = () => {
                     </div>
                 ))}
             </div>
+            }
             {juaraEditingLomba && <EditJuaraModal lomba={juaraEditingLomba} onClose={() => setJuaraEditingLomba(null)} onSave={handleSaveJuara} />}
             {isFormModalOpen && <LombaFormModal onClose={closeFormModal} onSave={handleSaveLomba} lombaToEdit={formModalLomba} />}
         </div>

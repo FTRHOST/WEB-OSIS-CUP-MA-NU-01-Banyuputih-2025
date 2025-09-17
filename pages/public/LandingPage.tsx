@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
-import { dataLomba } from '../../data/data';
+import { useData } from '../../context/DataContext';
 import { Lomba } from '../../types';
 
 const athleteImage = 'https://png.pngtree.com/png-vector/20240317/ourmid/pngtree-group-of-athletes-from-different-kinds-of-sports-png-image_12000420.png';
@@ -15,6 +15,8 @@ const LombaDisplayCard: React.FC<Pick<Lomba, 'nama' | 'icon' | 'kategori'>> = ({
 
 
 const LandingPage: React.FC = () => {
+    const { lomba: dataLomba, loading } = useData();
+
     const uniqueLombaForDisplay = useMemo(() => {
         const uniqueLombaMap = new Map<string, Lomba>();
         dataLomba.forEach(lomba => {
@@ -24,7 +26,7 @@ const LandingPage: React.FC = () => {
             }
         });
         return Array.from(uniqueLombaMap.values());
-    }, []);
+    }, [dataLomba]);
     
     const olahraga = uniqueLombaForDisplay.filter(l => l.kategori === 'Olahraga');
     const seni = uniqueLombaForDisplay.filter(l => l.kategori === 'Seni');
@@ -61,20 +63,21 @@ const LandingPage: React.FC = () => {
                         <h2 className="text-3xl font-bold">Kategori Perlombaan</h2>
                         <p className="text-gray-500 dark:text-gray-400">Temukan Lomba yang Sesuai dengan Bakatmu</p>
                     </div>
-
-                    <div className="mb-12">
-                        <h3 className="text-2xl font-bold text-green-600 dark:text-green-400 mb-6 border-l-4 border-green-500 pl-4">Olahraga</h3>
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
-                            {olahraga.map((lomba, index) => <div key={lomba.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 50}ms` }}><LombaDisplayCard {...lomba} /></div>)}
+                    {loading ? <div className="text-center">Loading...</div> : <>
+                        <div className="mb-12">
+                            <h3 className="text-2xl font-bold text-green-600 dark:text-green-400 mb-6 border-l-4 border-green-500 pl-4">Olahraga</h3>
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                                {olahraga.map((lomba, index) => <div key={lomba.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 50}ms` }}><LombaDisplayCard {...lomba} /></div>)}
+                            </div>
                         </div>
-                    </div>
 
-                     <div>
-                        <h3 className="text-2xl font-bold text-green-600 dark:text-green-400 mb-6 border-l-4 border-green-500 pl-4">Seni</h3>
-                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
-                            {seni.map((lomba, index) => <div key={lomba.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 50}ms` }}><LombaDisplayCard {...lomba} /></div>)}
+                         <div>
+                            <h3 className="text-2xl font-bold text-green-600 dark:text-green-400 mb-6 border-l-4 border-green-500 pl-4">Seni</h3>
+                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                                {seni.map((lomba, index) => <div key={lomba.id} className="animate-fade-in-up" style={{ animationDelay: `${index * 50}ms` }}><LombaDisplayCard {...lomba} /></div>)}
+                            </div>
                         </div>
-                    </div>
+                    </>}
                 </div>
             </section>
 

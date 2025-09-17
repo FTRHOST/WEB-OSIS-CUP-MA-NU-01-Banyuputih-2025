@@ -102,9 +102,9 @@ lombaToHaveWinners.forEach(lombaId => {
 });
 
 const dataUsers = [
-  { id: 1, username: 'admin', password: 'password123', role: 'admin', namaLengkap: 'Administrator Utama', lombaKoordinatorIds: [] },
-  { id: 2, username: 'koord_olahraga', password: 'password123', role: 'koordinator', namaLengkap: 'Budi Santoso', lombaKoordinatorIds: [13, 14, 15, 16, 17, 18, 19, 20] },
-  { id: 3, username: 'koord_seni', password: 'password123', role: 'koordinator', namaLengkap: 'Citra Lestari', lombaKoordinatorIds: [1, 2, 3, 4, 5, 6, 7, 8] },
+  { id: 1, username: 'admin', password: 'Mansaba1985', role: 'admin', namaLengkap: 'Administrator Utama', lombaKoordinatorIds: [] },
+  { id: 2, username: 'koord_olahraga', password: 'Mansaba1985', role: 'koordinator', namaLengkap: 'Budi Santoso', lombaKoordinatorIds: [13, 14, 15, 16, 17, 18, 19, 20] },
+  { id: 3, username: 'koord_seni', password: 'Mansaba1985', role: 'koordinator', namaLengkap: 'Citra Lestari', lombaKoordinatorIds: [1, 2, 3, 4, 5, 6, 7, 8] },
 ];
 
 module.exports = {

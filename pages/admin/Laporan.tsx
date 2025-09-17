@@ -1,319 +1,452 @@
+// Fix: Imported useState from React to resolve "Cannot find name 'useState'" errors.
 import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { dataPeserta, dataLomba, dataKlasemen, kelasList } from '../../data/data';
-import KopPanitia from '../../components/KopSurat';
+import { useData } from '../../context/DataContext';
+import { Klasemen, KategoriLomba } from '../../types';
 import { useSettings } from '../../context/SettingsContext';
+import ReactDOMServer from 'react-dom/server';
+import KopPanitia from '../../components/KopSurat';
 
-const PrintButton: React.FC<{ elementId: string, title: string }> = ({ elementId, title }) => {
-    const handlePrint = () => {
-        const printContents = document.getElementById(elementId)?.innerHTML;
-        const kopSurat = document.getElementById('kop-surat-laporan')?.innerHTML;
-        
-        if (printContents) {
-            const printWindow = window.open('', '_blank');
-            printWindow?.document.write(`
-              <html>
-                <head>
-                  <title>${title}</title>
-                  <script src="https://cdn.tailwindcss.com"></script>
-                  <style>
-                    @page {
-                        size: 21.5cm 33cm; /* F4 size */
-                        margin: 1.5cm;
-                    }
-                    body { font-family: 'Times New Roman', serif; }
-                    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-                    th, td { border: 1px solid #333; padding: 8px; text-align: left; }
-                    th { background-color: #f2f2f2 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                    h2, h3, h4 { margin-bottom: 1rem; text-align: center; }
-                    .no-print { display: none !important; }
-                  </style>
-                </head>
-                <body>
-                    ${kopSurat || ''}
-                    <h3 class="text-xl font-bold uppercase">${title}</h3>
-                    ${printContents}
-                </body>
-              </html>
-            `);
-            printWindow?.document.close();
-            printWindow?.focus();
-            setTimeout(() => {
-                printWindow?.print();
-            }, 250);
-        }
-    };
-    return (
-        <button onClick={handlePrint} className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 no-print">
-            <i className="fas fa-print mr-2"></i>Cetak Laporan
-        </button>
-    );
+// --- Helper Functions ---
+const printStyles = `
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @page { size: A4; margin: 1.5cm; }
+    body { font-family: 'Times New Roman', serif; font-size: 11pt; color: black; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border: 1px solid black; padding: 6px; text-align: left; }
+    th { background-color: #e9ecef !important; }
+    .text-center { text-align: center; }
+    h3, h4 { text-align: center; }
+    .lomba-group { page-break-inside: avoid; margin-bottom: 1.5rem; }
+    .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    .grid-item { }
+    .info-table { width: auto; margin-top: 0; margin-bottom: 1rem; border: none !important; }
+    .info-table td { border: none; padding: 1px 8px 1px 0; }
+  </style>
+`;
+
+const handlePrint = (title: string, content: string, settings: any) => {
+    const kopSuratHTML = ReactDOMServer.renderToString(<KopPanitia settings={settings} />);
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+        printWindow.document.write(`<html><head><title>${title}</title>${printStyles}</head><body>${kopSuratHTML}${content}</body></html>`);
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => { printWindow.print(); }, 250);
+    }
 };
 
-const ProgressPesertaContent: React.FC = () => {
-    const [selectedLombaId, setSelectedLombaId] = useState<string>('');
-
-    const progressData = React.useMemo(() => {
-        if (!selectedLombaId) return [];
-        const lombaName = dataLomba.find(l => l.id.toString() === selectedLombaId)?.nama;
-        if (!lombaName) return [];
-        return kelasList.map(kelas => ({
-            kelas,
-            status: dataPeserta.some(p => p.kelas === kelas && p.lomba === lombaName) ? 'Sudah Mendaftar' : 'Belum Mendaftar',
-        }));
-    }, [selectedLombaId]);
-
-    return (
-        <div>
-            <div className="mb-4 no-print">
-                <label htmlFor="lomba-progress-filter" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Pilih Lomba</label>
-                <select 
-                    id="lomba-progress-filter" 
-                    value={selectedLombaId} 
-                    onChange={e => setSelectedLombaId(e.target.value)}
-                    className="w-full p-2 border rounded-lg dark:bg-gray-600 dark:border-gray-500"
-                >
-                    <option value="">-- Tampilkan Progress Lomba --</option>
-                    {dataLomba.map(l => <option key={l.id} value={l.id}>{l.nama}</option>)}
-                </select>
-            </div>
-            <div id="progress-report">
-                {selectedLombaId ? (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead className="bg-gray-200 dark:bg-gray-600"><tr><th className="px-4 py-2 text-left">Kelas</th><th className="px-4 py-2 text-center">Status Pendaftaran</th></tr></thead>
-                            <tbody>
-                                {progressData.map(({ kelas, status }) => (
-                                    <tr key={kelas} className="border-b dark:border-gray-600">
-                                        <td className="px-4 py-2 font-medium">{kelas}</td>
-                                        <td className={`px-4 py-2 text-center font-semibold ${status === 'Sudah Mendaftar' ? 'text-green-600' : 'text-red-500'}`}>{status}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : <div className="text-center text-gray-500 p-8"><p>Silakan pilih lomba untuk melihat progress pendaftaran per kelas.</p></div>}
-            </div>
-        </div>
-    );
-};
-
-const RekapPendaftaranContent: React.FC = () => {
-    const rekapTerdaftar = React.useMemo(() => {
-        return dataLomba.map(lomba => {
-            const kelasTerdaftar = [...new Set(dataPeserta
-                .filter(p => p.lomba === lomba.nama)
-                .map(p => p.kelas))]
-                .sort();
-            return {
-                id: lomba.id,
-                nama: lomba.nama,
-                kelas: kelasTerdaftar.join(', '),
-            };
-        });
-    }, []);
-
-    const rekapBelumMendaftar = React.useMemo(() => {
-        return dataLomba.map(lomba => {
-            const kelasTerdaftarSet = new Set(dataPeserta.filter(p => p.lomba === lomba.nama).map(p => p.kelas));
-            const kelasBelumDaftar = kelasList
-                .filter(k => !kelasTerdaftarSet.has(k))
-                .sort();
-            return {
-                id: lomba.id,
-                nama: lomba.nama,
-                kelas: kelasBelumDaftar.join(', '),
-            };
-        });
-    }, []);
-
-    return (
-         <div className="space-y-12">
-            {/* Rekap Pendaftar Section */}
-            <div>
-                <div className="flex justify-between items-center mb-2">
-                    <h4 className="font-bold text-lg">Rekap Pendaftar</h4>
-                    <PrintButton 
-                        elementId="rekap-terdaftar-report" 
-                        title="Laporan Rekap Pendaftar" 
-                    />
-                </div>
-                <div id="rekap-terdaftar-report">
-                    <table className="w-full text-sm">
-                        <thead className="bg-gray-200 dark:bg-gray-600">
-                            <tr>
-                                <th className="px-4 py-2 text-left w-12">No.</th>
-                                <th className="px-4 py-2 text-left w-1/3">Jenis Lomba</th>
-                                <th className="px-4 py-2 text-left">Kelas</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rekapTerdaftar.map((item, index) => (
-                                <tr key={item.id} className="border-b dark:border-gray-600">
-                                    <td className="px-4 py-2 text-center">{index + 1}</td>
-                                    <td className="px-4 py-2 font-medium">{item.nama}</td>
-                                    <td className="px-4 py-2">{item.kelas || '-'}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            {/* Rekap Belum Mendaftar Section */}
-            <div>
-                <div className="flex justify-between items-center mb-2">
-                    <h4 className="font-bold text-lg">Rekap Belum Mendaftar</h4>
-                    <PrintButton 
-                        elementId="rekap-belum-mendaftar-report" 
-                        title="Laporan Rekap Belum Mendaftar" 
-                    />
-                </div>
-                <div id="rekap-belum-mendaftar-report">
-                    <table className="w-full text-sm">
-                        <thead className="bg-gray-200 dark:bg-gray-600">
-                            <tr>
-                                <th className="px-4 py-2 text-left w-12">No.</th>
-                                <th className="px-4 py-2 text-left w-1/3">Jenis Lomba</th>
-                                <th className="px-4 py-2 text-left">Kelas</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rekapBelumMendaftar.map((item, index) => (
-                                <tr key={item.id} className="border-b dark:border-gray-600">
-                                    <td className="px-4 py-2 text-center">{index + 1}</td>
-                                    <td className="px-4 py-2 font-medium">{item.nama}</td>
-                                    <td className="px-4 py-2">{item.kelas || '-'}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    );
-};
-
-
-export const ProgressLaporanPage: React.FC = () => {
-    const [activeTab, setActiveTab] = useState<'progress' | 'rekap'>('progress');
-
-    return (
-    <>
-        <div className="flex justify-between items-center mb-4">
-            <h3 className="text-xl font-bold">Laporan Progress Peserta</h3>
-            {activeTab === 'progress' && (
-                <PrintButton
-                    elementId="progress-report"
-                    title="Laporan Progress Peserta"
-                />
-            )}
-        </div>
-
-        <div className="mb-4 border-b dark:border-gray-600 no-print">
-            <nav className="-mb-px flex space-x-4" aria-label="Tabs">
-                <button
-                    onClick={() => setActiveTab('progress')}
-                    className={`whitespace-nowrap py-2 px-4 border-b-2 font-medium text-sm rounded-t-lg ${activeTab === 'progress' ? 'border-green-500 text-green-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
-                >
-                    Progress Per Lomba
-                </button>
-                <button
-                    onClick={() => setActiveTab('rekap')}
-                     className={`whitespace-nowrap py-2 px-4 border-b-2 font-medium text-sm rounded-t-lg ${activeTab === 'rekap' ? 'border-green-500 text-green-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
-                >
-                    Rekap Pendaftaran
-                </button>
-            </nav>
-        </div>
-
-        <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-700 min-h-[300px]">
-             {activeTab === 'progress' ? <ProgressPesertaContent /> : <RekapPendaftaranContent />}
-        </div>
-    </>
-);
-}
-
-const JuaraReportContent: React.FC = () => {
-    const allWinners = dataLomba.filter(l => l.pemenang.length > 0);
-    return (
-        <div id="juara-report">
-            {allWinners.length > 0 ? (
-                <div className="space-y-6">
-                    {allWinners.map(lomba => (
-                        <div key={lomba.id}>
-                            <h4 className="font-semibold text-md mb-2 border-b pb-1">{lomba.nama} ({lomba.kategori})</h4>
-                            <table className="w-full text-sm">
-                                <thead><tr><th className="px-4 py-2">Peringkat</th><th className="px-4 py-2">Nama</th><th className="px-4 py-2">Kelas</th></tr></thead>
-                                <tbody>{lomba.pemenang.sort((a,b)=> a.peringkat - b.peringkat).map(p => (<tr key={p.peringkat} className="border-b dark:border-gray-600"><td className="px-4 py-2 font-medium">Juara {p.peringkat}</td><td className="px-4 py-2">{p.nama}</td><td className="px-4 py-2">{p.kelas}</td></tr>))}</tbody>
-                            </table>
-                        </div>
-                    ))}
-                </div>
-            ) : <p>Belum ada pemenang yang diumumkan.</p>}
-        </div>
-    );
-};
-
-export const JuaraLaporanPage: React.FC = () => (
-     <>
-        <div className="flex justify-between items-center mb-4">
-            <h3 className="text-xl font-bold">Laporan Juara</h3>
-            <PrintButton elementId="juara-report" title="Laporan Juara" />
-        </div>
-        <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-700 min-h-[300px]">
-            <JuaraReportContent />
-        </div>
-    </>
-);
-
-const KlasemenReportContent: React.FC = () => {
-    const { settings } = useSettings();
-    const sortedKlasemen = [...dataKlasemen].map(k => {
-        const totalPoin = (k.emas * settings.points.emas) + (k.perak * settings.points.perak) + (k.perunggu * settings.points.perunggu);
-        return { ...k, totalPoin };
-    }).sort((a, b) => {
-        if (a.totalPoin !== b.totalPoin) return b.totalPoin - a.totalPoin;
-        if (a.emas !== b.emas) return b.emas - a.emas;
-        if (a.perak !== b.perak) return b.perak - a.perak;
-        return b.perunggu - a.perunggu;
-    });
-    return (
-        <div id="klasemen-report">
-            <table className="w-full text-sm">
-                 <thead className="bg-gray-200 dark:bg-gray-600"><tr className="text-center"><th className="px-4 py-2">Peringkat</th><th className="px-4 py-2">Kelas</th><th className="px-4 py-2">🥇 Emas</th><th className="px-4 py-2">🥈 Perak</th><th className="px-4 py-2">🥉 Perunggu</th><th className="px-4 py-2">Total Medali</th><th className="px-4 py-2">Total Poin</th></tr></thead>
-                <tbody>
-                    {sortedKlasemen.map((k, index) => (<tr key={k.kelas} className="border-b dark:border-gray-600 text-center"><td className="px-4 py-2 font-medium">{index + 1}</td><td className="px-4 py-2 font-medium">{k.kelas}</td><td className="px-4 py-2">{k.emas}</td><td className="px-4 py-2">{k.perak}</td><td className="px-4 py-2">{k.perunggu}</td><td className="px-4 py-2 font-bold">{k.emas + k.perak + k.perunggu}</td><td className="px-4 py-2 font-bold">{k.totalPoin}</td></tr>))}
-                </tbody>
-            </table>
-        </div>
-    );
-};
-
-export const KlasemenLaporanPage: React.FC = () => (
-    <>
-        <div className="flex justify-between items-center mb-4">
-            <h3 className="text-xl font-bold">Laporan Klasemen</h3>
-            <PrintButton elementId="klasemen-report" title="Laporan Klasemen" />
-        </div>
-        <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-700 min-h-[300px]">
-            <KlasemenReportContent />
-        </div>
-    </>
-)
-
+// --- Main Layout for Laporan ---
 const Laporan: React.FC = () => {
-    const { settings } = useSettings();
     return (
-         <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md">
-            <h1 className="text-2xl font-bold mb-6">Laporan</h1>
+        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md">
+            {/* Tab navigation removed as requested. Outlet renders the sub-page directly. */}
             <Outlet />
-            {/* Hidden Kop Surat for printing */}
-            <div id="kop-surat-laporan" className="hidden">
-                 <KopPanitia settings={settings} />
-            </div>
         </div>
     );
 };
 
 export default Laporan;
+
+// --- Progress Laporan Page (NEW & IMPROVED) ---
+export const ProgressLaporanPage: React.FC = () => {
+    const { lomba, peserta, kelasList, loading } = useData();
+    const { settings } = useSettings();
+    const [activeTab, setActiveTab] = useState<'perLomba' | 'rekap' | 'rekapBelum'>('perLomba');
+    const [selectedLomba, setSelectedLomba] = useState<string>('');
+
+    React.useEffect(() => {
+        if (lomba.length > 0) {
+            setSelectedLomba(lomba[0].nama);
+        }
+    }, [lomba]);
+
+    const progressPerLombaData = React.useMemo(() => {
+        if (!selectedLomba) return [];
+        const pesertaDiLomba = new Set(peserta.filter(p => p.lomba === selectedLomba).map(p => p.kelas));
+        return kelasList.map(kelas => ({
+            kelas,
+            status: pesertaDiLomba.has(kelas),
+        }));
+    }, [selectedLomba, peserta, kelasList]);
+
+    const rekapPendaftaranData = React.useMemo(() => {
+        const rekapMap = new Map<string, Set<string>>();
+        peserta.forEach(p => {
+            if (!rekapMap.has(p.lomba)) {
+                rekapMap.set(p.lomba, new Set());
+            }
+            rekapMap.get(p.lomba)!.add(p.kelas);
+        });
+        return lomba.map(l => ({
+            nama: l.nama,
+            kelas: Array.from(rekapMap.get(l.nama) || []).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+        }));
+    }, [lomba, peserta]);
+
+    const rekapBelumMendaftarData = React.useMemo(() => {
+        const rekapMap = new Map<string, Set<string>>();
+        // First, get all classes that HAVE registered for each lomba
+        peserta.forEach(p => {
+            if (!rekapMap.has(p.lomba)) {
+                rekapMap.set(p.lomba, new Set());
+            }
+            rekapMap.get(p.lomba)!.add(p.kelas);
+        });
+
+        // Now, for each lomba, find the classes that are NOT in the map
+        return lomba.map(l => {
+            const registeredClasses = rekapMap.get(l.nama) || new Set();
+            const unregisteredClasses = kelasList.filter(k => !registeredClasses.has(k));
+            return {
+                nama: l.nama,
+                kelas: unregisteredClasses.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+            };
+        });
+    }, [lomba, peserta, kelasList]);
+    
+    const onPrint = () => {
+        let title = '';
+        let content = '';
+        if (activeTab === 'perLomba') {
+            title = `Laporan Progress Pendaftaran - ${selectedLomba}`;
+            content = `
+                <h3 class="font-bold text-lg uppercase mt-6 mb-4">Laporan Progress Pendaftaran</h3>
+                <table class="info-table">
+                    <tbody><tr><td><strong>Lomba</strong></td><td>: ${selectedLomba}</td></tr></tbody>
+                </table>
+                <table>
+                    <thead><tr><th>Kelas</th><th>Status Pendaftaran</th></tr></thead>
+                    <tbody>
+                        ${progressPerLombaData.map(d => `<tr><td>${d.kelas}</td><td>${d.status ? 'Sudah Mendaftar' : 'Belum Mendaftar'}</td></tr>`).join('')}
+                    </tbody>
+                </table>
+            `;
+        } else if (activeTab === 'rekap') {
+            title = 'Laporan Rekap Pendaftaran';
+            content = `
+                <h3 class="font-bold text-lg uppercase mt-6 mb-4">Laporan Rekap Pendaftaran</h3>
+                <table>
+                    <thead><tr><th>No</th><th>Jenis Lomba</th><th>Kelas Pendaftar</th></tr></thead>
+                    <tbody>
+                        ${rekapPendaftaranData.map((d, i) => `<tr><td class="text-center">${i + 1}</td><td>${d.nama}</td><td>${d.kelas.join(', ')}</td></tr>`).join('')}
+                    </tbody>
+                </table>
+            `;
+        } else {
+             title = 'Laporan Rekap Belum Mendaftar';
+            content = `
+                <h3 class="font-bold text-lg uppercase mt-6 mb-4">Laporan Rekap Belum Mendaftar</h3>
+                <table>
+                    <thead><tr><th>No</th><th>Jenis Lomba</th><th>Kelas Belum Mendaftar</th></tr></thead>
+                    <tbody>
+                        ${rekapBelumMendaftarData.map((d, i) => `<tr><td class="text-center">${i + 1}</td><td>${d.nama}</td><td>${d.kelas.join(', ')}</td></tr>`).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+        handlePrint(title, content, settings);
+    };
+
+    const tabButtonClass = (tabName: 'perLomba' | 'rekap' | 'rekapBelum') =>
+        `px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${
+            activeTab === tabName
+                ? 'bg-white dark:bg-gray-800 border-b-2 border-green-500 text-green-600'
+                : 'bg-transparent text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'
+        }`;
+
+    return (
+        <div>
+            <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold">Laporan Progress Peserta</h2>
+                <button onClick={onPrint} className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
+                    <i className="fas fa-print mr-2"></i>Cetak Laporan
+                </button>
+            </div>
+
+            <div className="border-b border-gray-200 dark:border-gray-700">
+                <nav className="flex space-x-2">
+                    <button onClick={() => setActiveTab('perLomba')} className={tabButtonClass('perLomba')}>
+                        Progress Per Lomba
+                    </button>
+                    <button onClick={() => setActiveTab('rekap')} className={tabButtonClass('rekap')}>
+                        Rekap Pendaftaran
+                    </button>
+                    <button onClick={() => setActiveTab('rekapBelum')} className={tabButtonClass('rekapBelum')}>
+                        Rekap Belum Mendaftar
+                    </button>
+                </nav>
+            </div>
+
+            <div className="mt-4">
+                {loading ? <p>Memuat data...</p> : (
+                    <>
+                        {activeTab === 'perLomba' && (
+                            <div>
+                                <label htmlFor="lomba-select" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Pilih Lomba</label>
+                                <select id="lomba-select" value={selectedLomba} onChange={e => setSelectedLomba(e.target.value)} className="mt-1 block w-full md:w-1/3 p-2 border border-gray-300 rounded-md dark:bg-gray-700 dark:border-gray-600">
+                                    {lomba.map(l => <option key={l.id} value={l.nama}>{l.nama}</option>)}
+                                </select>
+                                <div className="relative overflow-x-auto mt-4">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                                            <tr><th className="px-6 py-3">Kelas</th><th className="px-6 py-3">Status Pendaftaran</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {progressPerLombaData.map(d => (
+                                                <tr key={d.kelas} className="bg-white border-b dark:bg-gray-800 dark:border-gray-700">
+                                                    <td className="px-6 py-4 font-medium">{d.kelas}</td>
+                                                    <td className={`px-6 py-4 font-semibold ${d.status ? 'text-green-600' : 'text-red-600'}`}>
+                                                        {d.status ? 'Sudah Mendaftar' : 'Belum Mendaftar'}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+                        {activeTab === 'rekap' && (
+                             <div>
+                                <h3 className="text-lg font-semibold mb-2">Rekap Pendaftar</h3>
+                                <div className="relative overflow-x-auto">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                                            <tr><th className="px-6 py-3 w-12">No.</th><th className="px-6 py-3">Jenis Lomba</th><th className="px-6 py-3">Kelas</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {rekapPendaftaranData.map((d, i) => (
+                                                <tr key={d.nama} className="bg-white border-b dark:bg-gray-800 dark:border-gray-700">
+                                                    <td className="px-6 py-4 text-center">{i + 1}</td>
+                                                    <td className="px-6 py-4 font-medium">{d.nama}</td>
+                                                    <td className="px-6 py-4">{d.kelas.join(', ')}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+                         {activeTab === 'rekapBelum' && (
+                             <div>
+                                <h3 className="text-lg font-semibold mb-2">Rekap Belum Mendaftar</h3>
+                                <div className="relative overflow-x-auto">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                                            <tr><th className="px-6 py-3 w-12">No.</th><th className="px-6 py-3">Jenis Lomba</th><th className="px-6 py-3">Kelas</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {rekapBelumMendaftarData.map((d, i) => (
+                                                <tr key={d.nama} className="bg-white border-b dark:bg-gray-800 dark:border-gray-700">
+                                                    <td className="px-6 py-4 text-center">{i + 1}</td>
+                                                    <td className="px-6 py-4 font-medium">{d.nama}</td>
+                                                    <td className="px-6 py-4">{d.kelas.join(', ')}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        </div>
+    );
+};
+
+// --- Juara Laporan Page (UNTOUCHED) ---
+export const JuaraLaporanPage: React.FC = () => {
+    const { lomba, loading } = useData();
+    const { settings } = useSettings();
+    const [filterKategori, setFilterKategori] = useState<KategoriLomba | ''>('');
+
+    const juaraData = React.useMemo(() => {
+        return lomba
+            .filter(l => l.pemenang && l.pemenang.length > 0)
+            .filter(l => filterKategori === '' || l.kategori === filterKategori);
+    }, [lomba, filterKategori]);
+
+    const onPrint = () => {
+        const title = `LAPORAN REKAP JUARA ${filterKategori ? filterKategori.toUpperCase() : ''}`;
+        const content = `
+            <h3 class="font-bold text-lg uppercase mt-6 mb-4">${title}</h3>
+            ${juaraData.map(l => `
+                <div class="lomba-group">
+                    <h4 class="font-bold underline mb-2">${l.nama.toUpperCase()}</h4>
+                    <table>
+                         <thead>
+                            <tr>
+                                <th class="w-1/4">Peringkat</th>
+                                <th>Nama</th>
+                                <th>Kelas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${l.pemenang.sort((a,b) => a.peringkat - b.peringkat).map(p => `
+                                <tr>
+                                    <td>Juara ${p.peringkat}</td>
+                                    <td>${p.nama}</td>
+                                    <td>${p.kelas}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `).join('')}
+        `;
+        handlePrint(title, content, settings);
+    };
+
+    return (
+        <div>
+            <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold">Rekapitulasi Juara</h2>
+                <div className="flex items-center gap-4">
+                     <select value={filterKategori} onChange={(e) => setFilterKategori(e.target.value as KategoriLomba | '')} className="p-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600">
+                        <option value="">Semua Kategori</option>
+                        <option value="Olahraga">Olahraga</option>
+                        <option value="Seni">Seni</option>
+                    </select>
+                    <button onClick={onPrint} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                        <i className="fas fa-print mr-2"></i>Cetak Laporan
+                    </button>
+                </div>
+            </div>
+             {loading ? <p>Memuat data...</p> : (
+                <div className="space-y-6">
+                    {juaraData.map(lomba => (
+                        <div key={lomba.id} className="p-4 border rounded-lg dark:border-gray-700">
+                             <h3 className="font-bold text-lg mb-2">{lomba.nama}</h3>
+                             <table className="w-full text-sm">
+                                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                                    <tr>
+                                        <th className="px-4 py-2">Peringkat</th>
+                                        <th className="px-4 py-2">Nama</th>
+                                        <th className="px-4 py-2">Kelas</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {lomba.pemenang.sort((a,b) => a.peringkat - b.peringkat).map((p, i) => (
+                                        <tr key={i} className="bg-white border-b dark:bg-gray-800 dark:border-gray-700">
+                                            <td className="px-4 py-2 font-medium">Juara ${p.peringkat}</td>
+                                            <td className="px-4 py-2">{p.nama}</td>
+                                            <td className="px-4 py-2">{p.kelas}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ))}
+                     {juaraData.length === 0 && <p className="text-center text-gray-500 py-8">Tidak ada data juara untuk ditampilkan.</p>}
+                </div>
+            )}
+        </div>
+    );
+};
+
+// --- Klasemen Laporan Page (UNTOUCHED) ---
+export const KlasemenLaporanPage: React.FC = () => {
+    const { klasemen, loading, syncKlasemen } = useData();
+    const { settings } = useSettings();
+    const [isSyncing, setIsSyncing] = useState(false);
+
+    const handleSync = async () => {
+        setIsSyncing(true);
+        await syncKlasemen();
+        setIsSyncing(false);
+    }
+
+    const sortedKlasemen = React.useMemo(() => {
+        const klasemenWithPoints = klasemen.map(k => ({
+            ...k,
+            totalPoin: (k.emas * settings.points.emas) + (k.perak * settings.points.perak) + (k.perunggu * settings.points.perunggu),
+            totalMedali: k.emas + k.perak + k.perunggu,
+        }));
+
+        return [...klasemenWithPoints].sort((a, b) => {
+            if (a.totalPoin !== b.totalPoin) return b.totalPoin - a.totalPoin;
+            if (a.emas !== b.emas) return b.emas - a.emas;
+            if (a.perak !== b.perak) return b.perak - a.perak;
+            if (a.perunggu !== b.perunggu) return b.perunggu - a.perunggu;
+            return a.kelas.localeCompare(b.kelas);
+        });
+    }, [klasemen, settings.points]);
+
+    const onPrint = () => {
+        const content = `
+            <h3 class="font-bold text-lg uppercase mt-6 mb-4">LAPORAN REKAP KLASEMEN AKHIR</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th class="text-center">Peringkat</th>
+                        <th>Kelas</th>
+                        <th class="text-center">Emas</th>
+                        <th class="text-center">Perak</th>
+                        <th class="text-center">Perunggu</th>
+                        <th class="text-center">Total Poin</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sortedKlasemen.map((d, i) => `
+                        <tr>
+                            <td class="text-center">${i + 1}</td>
+                            <td>${d.kelas}</td>
+                            <td class="text-center">${d.emas}</td>
+                            <td class="text-center">${d.perak}</td>
+                            <td class="text-center">${d.perunggu}</td>
+                            <td class="text-center">${d.totalPoin}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+        handlePrint('Laporan Rekap Klasemen', content, settings);
+    };
+
+    return (
+        <div>
+            <div className="flex flex-wrap justify-between items-center mb-4 gap-4">
+                <h2 className="text-xl font-semibold">Rekapitulasi Klasemen Akhir</h2>
+                <div className="flex gap-2">
+                    <button onClick={handleSync} disabled={isSyncing} className="bg-yellow-500 text-white px-4 py-2 rounded-lg hover:bg-yellow-600 transition-colors disabled:bg-gray-400">
+                        <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-sync-alt'} mr-2`}></i>
+                        {isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Klasemen'}
+                    </button>
+                    <button onClick={onPrint} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                        <i className="fas fa-print mr-2"></i>Cetak Laporan
+                    </button>
+                </div>
+            </div>
+             {loading ? <p>Memuat data...</p> : (
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                        <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                            <tr>
+                                <th className="px-6 py-3">Peringkat</th>
+                                <th className="px-6 py-3">Kelas</th>
+                                <th className="px-6 py-3">🥇</th>
+                                <th className="px-6 py-3">🥈</th>
+                                <th className="px-6 py-3">🥉</th>
+                                <th className="px-6 py-3">Total Poin</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {sortedKlasemen.map((d, i) => (
+                                <tr key={d.kelas} className="bg-white border-b dark:bg-gray-800 dark:border-gray-700">
+                                    <td className="px-6 py-4 font-medium text-center">{i + 1}</td>
+                                    <td className="px-6 py-4 font-medium">{d.kelas}</td>
+                                    <td className="px-6 py-4 text-center">{d.emas}</td>
+                                    <td className="px-6 py-4 text-center">{d.perak}</td>
+                                    <td className="px-6 py-4 text-center">{d.perunggu}</td>
+                                    <td className="px-6 py-4 font-bold text-center">{d.totalPoin}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    );
+};

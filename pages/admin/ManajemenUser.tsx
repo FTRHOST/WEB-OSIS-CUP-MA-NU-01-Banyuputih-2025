@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { dataUsers as initialUsers, dataLomba } from '../../data/data';
+import { useData } from '../../context/DataContext';
 import { User, UserRole } from '../../types';
 import Swal from 'sweetalert2';
 import KopPanitia from '../../components/KopSurat';
@@ -7,7 +7,8 @@ import ReactDOMServer from 'react-dom/server';
 import { useSettings } from '../../context/SettingsContext';
 
 
-const UserFormModal: React.FC<{ userToEdit: User | null; onClose: () => void; onSave: (user: User) => void; }> = ({ userToEdit, onClose, onSave }) => {
+const UserFormModal: React.FC<{ userToEdit: User | null; onClose: () => void; onSave: (user: User | Omit<User, 'id'>) => void; }> = ({ userToEdit, onClose, onSave }) => {
+    const { lomba: dataLomba } = useData();
     const isEditMode = !!userToEdit;
     const [formData, setFormData] = useState<Partial<User>>(() =>
         isEditMode ? userToEdit : { namaLengkap: '', username: '', password: '', role: 'koordinator', lombaKoordinatorIds: [] }
@@ -42,14 +43,28 @@ const UserFormModal: React.FC<{ userToEdit: User | null; onClose: () => void; on
             return;
         }
 
-        const userToSave: User = {
-            id: isEditMode ? userToEdit.id : Date.now(),
+        const basePayload = {
             namaLengkap: formData.namaLengkap || '',
             username: formData.username || '',
-            password: formData.password || (isEditMode ? userToEdit.password : ''),
             role: formData.role || 'koordinator',
-            lombaKoordinatorIds: formData.role === 'koordinator' ? formData.lombaKoordinatorIds : [],
+            lombaKoordinatorIds: formData.role === 'koordinator' ? (formData.lombaKoordinatorIds || []) : [],
         };
+        
+        let userToSave: User | Omit<User, 'id'>;
+
+        if (isEditMode) {
+            userToSave = {
+                ...basePayload,
+                id: userToEdit.id,
+                // Password is not sent for updates
+            };
+        } else {
+            userToSave = {
+                ...basePayload,
+                password: formData.password || '',
+            };
+        }
+        
         onSave(userToSave);
     }
     
@@ -117,7 +132,7 @@ const UserFormModal: React.FC<{ userToEdit: User | null; onClose: () => void; on
 
 const ManajemenUser: React.FC = () => {
     const { settings } = useSettings();
-    const [users, setUsers] = useState<User[]>(initialUsers);
+    const { users, lomba: dataLomba, addUser, updateUser, deleteUser, loading } = useData();
     const [modalTarget, setModalTarget] = useState<User | 'new' | null>(null);
 
     const handleEditClick = (user: User) => {
@@ -128,16 +143,37 @@ const ManajemenUser: React.FC = () => {
         setModalTarget(null);
     };
 
-    const handleModalSave = (userToSave: User) => {
-        const isUpdating = users.some(u => u.id === userToSave.id);
-        if (isUpdating) {
-            setUsers(users.map(u => u.id === userToSave.id ? userToSave : u));
-            Swal.fire('Berhasil!', `Data user ${userToSave.namaLengkap} telah diperbarui.`, 'success');
+    const handleModalSave = async (userToSave: User | Omit<User, 'id'>) => {
+        let success = false;
+        if ('id' in userToSave) {
+            success = await updateUser(userToSave);
         } else {
-            setUsers(prevUsers => [...prevUsers, userToSave]);
-            Swal.fire('Berhasil!', `User ${userToSave.namaLengkap} berhasil ditambahkan.`, 'success');
+            success = await addUser(userToSave);
         }
-        handleModalClose();
+        if (success) {
+            handleModalClose();
+        }
+    };
+
+    const handleDelete = (user: User) => {
+        if (user.id === 1) {
+            Swal.fire('Aksi Ditolak', 'Administrator utama tidak dapat dihapus.', 'error');
+            return;
+        }
+        Swal.fire({
+            title: 'Anda Yakin?',
+            text: `Anda akan menghapus user "${user.namaLengkap}". Aksi ini tidak dapat dibatalkan!`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                deleteUser(user.id);
+            }
+        });
     };
     
     const handlePrint = () => {
@@ -208,24 +244,29 @@ const ManajemenUser: React.FC = () => {
                         <tr>
                             <th scope="col" className="px-6 py-3">Nama Lengkap</th>
                             <th scope="col" className="px-6 py-3">Username</th>
-                            <th scope="col" className="px-6 py-3">Password</th>
                             <th scope="col" className="px-6 py-3">Role</th>
                             <th scope="col" className="px-6 py-3">Lomba Dikoordinasi</th>
                             <th scope="col" className="px-6 py-3">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {users.map(user => (
+                        {loading ? (
+                            <tr><td colSpan={5} className="text-center p-8">Memuat data user...</td></tr>
+                        ) : users.map(user => (
                             <tr key={user.id} className="bg-white border-b dark:bg-gray-800 dark:border-gray-700">
                                 <td className="px-6 py-4 font-medium">{user.namaLengkap}</td>
                                 <td className="px-6 py-4">{user.username}</td>
-                                <td className="px-6 py-4 font-mono">{user.password}</td>
                                 <td className="px-6 py-4 capitalize">{user.role}</td>
                                 <td className="px-6 py-4">{user.lombaKoordinatorIds?.map(id => dataLomba.find(l => l.id === id)?.nama).join(', ') || '-'}</td>
-                                <td className="px-6 py-4">
+                                <td className="px-6 py-4 flex items-center space-x-3">
                                     <button onClick={() => handleEditClick(user)} className="font-medium text-green-600 dark:text-green-500 hover:underline">
                                         <i className="fas fa-edit mr-1"></i> Edit
                                     </button>
+                                    {user.id !== 1 && (
+                                        <button onClick={() => handleDelete(user)} className="font-medium text-red-600 dark:text-red-500 hover:underline">
+                                            <i className="fas fa-trash-alt mr-1"></i> Hapus
+                                        </button>
+                                    )}
                                 </td>
                             </tr>
                         ))}

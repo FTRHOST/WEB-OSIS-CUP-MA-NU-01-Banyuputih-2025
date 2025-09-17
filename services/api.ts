@@ -1,8 +1,7 @@
 import axios from 'axios';
 
-// Ganti dengan URL backend Anda saat deploy ke aaPanel
-// const API_BASE_URL = 'https://your-backend-domain.com/api'; 
-const API_BASE_URL = 'http://localhost:3002/api';
+// Connect to the production backend API
+const API_BASE_URL = 'https://ocapi.manubanyuputih.id/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,

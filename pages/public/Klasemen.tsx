@@ -1,6 +1,5 @@
-
 import React, { useState, useMemo } from 'react';
-import { dataKlasemen } from '../../data/data';
+import { useData } from '../../context/DataContext';
 import { Klasemen } from '../../types';
 import { useSettings } from '../../context/SettingsContext';
 
@@ -9,6 +8,7 @@ type SortDirection = 'asc' | 'desc';
 
 const KlasemenPage: React.FC = () => {
     const { settings } = useSettings();
+    const { klasemen: dataKlasemen, loading } = useData();
     const [sortKey, setSortKey] = useState<SortKey>('poin');
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
@@ -95,23 +95,29 @@ const KlasemenPage: React.FC = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {sortedKlasemen.map((k, index) => (
-                            <tr 
-                                key={k.kelas} 
-                                className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 text-center animate-fade-in-up"
-                                style={{ animationDelay: `${200 + index * 30}ms` }}
-                            >
-                                <td className="px-6 py-4 font-medium">{index + 1}</td>
-                                <th scope="row" className="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
-                                    {k.kelas}
-                                </th>
-                                <td className="px-6 py-4">{k.emas}</td>
-                                <td className="px-6 py-4">{k.perak}</td>
-                                <td className="px-6 py-4">{k.perunggu}</td>
-                                <td className="px-6 py-4 font-bold">{k.emas + k.perak + k.perunggu}</td>
-                                <td className="px-6 py-4 font-bold text-green-600 dark:text-green-400">{k.totalPoin}</td>
-                            </tr>
-                        ))}
+                        {loading ? (
+                            <tr><td colSpan={7} className="text-center p-8">Memuat klasemen...</td></tr>
+                        ) : sortedKlasemen.length === 0 ? (
+                            <tr><td colSpan={7} className="text-center p-8">Belum ada data klasemen.</td></tr>
+                        ) : (
+                            sortedKlasemen.map((k, index) => (
+                                <tr 
+                                    key={k.kelas} 
+                                    className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 text-center animate-fade-in-up"
+                                    style={{ animationDelay: `${200 + index * 30}ms` }}
+                                >
+                                    <td className="px-6 py-4 font-medium">{index + 1}</td>
+                                    <th scope="row" className="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                        {k.kelas}
+                                    </th>
+                                    <td className="px-6 py-4">{k.emas}</td>
+                                    <td className="px-6 py-4">{k.perak}</td>
+                                    <td className="px-6 py-4">{k.perunggu}</td>
+                                    <td className="px-6 py-4 font-bold">{k.emas + k.perak + k.perunggu}</td>
+                                    <td className="px-6 py-4 font-bold text-green-600 dark:text-green-400">{k.totalPoin}</td>
+                                </tr>
+                            ))
+                        )}
                     </tbody>
                 </table>
             </div>

@@ -1,7 +1,6 @@
-
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { dataPeserta, dataLomba, kelasList } from '../../data/data';
+import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 
 // --- Redesigned StatCard Component ---
@@ -42,14 +41,20 @@ const QuickActionLink: React.FC<QuickActionProps> = ({ to, icon, label }) => (
 // --- Main Dashboard Component ---
 const Dashboard: React.FC = () => {
     const { user } = useAuth();
-    const totalPeserta = dataPeserta.length;
-    const totalLomba = dataLomba.length;
+    const { peserta, lomba, kelasList, loading } = useData();
+
+    const totalPeserta = peserta.length;
+    const totalLomba = lomba.length;
     const totalKelas = kelasList.length;
 
-    const upcomingLomba = dataLomba
+    const upcomingLomba = lomba
         .filter(l => new Date(l.tanggal) >= new Date())
         .sort((a, b) => new Date(a.tanggal).getTime() - new Date(b.tanggal).getTime())
         .slice(0, 3);
+
+    if (loading) {
+        return <div className="text-center text-lg">Loading Dashboard...</div>
+    }
 
     return (
         <div className="space-y-8">

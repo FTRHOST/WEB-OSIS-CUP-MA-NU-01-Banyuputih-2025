@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { dataLomba, dataPeserta } from '../../data/data';
+import { useData } from '../../context/DataContext';
 import { Lomba, KategoriLomba } from '../../types';
 
 const Modal: React.FC<{ lomba: Lomba; onClose: () => void }> = ({ lomba, onClose }) => {
-    const pesertaLomba = dataPeserta.filter(p => p.lomba === lomba.nama);
+    const { peserta } = useData();
+    const pesertaLomba = peserta.filter(p => p.lomba === lomba.nama);
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 p-4 transition-opacity duration-300">
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-lg relative max-h-[90vh] overflow-y-auto animate-fade-in-up">
@@ -19,7 +20,7 @@ const Modal: React.FC<{ lomba: Lomba; onClose: () => void }> = ({ lomba, onClose
 
                     <div className="pt-4 border-t dark:border-gray-700">
                         <h4 className="font-semibold text-lg mb-2">Daftar Pemenang</h4>
-                        {lomba.pemenang.length > 0 ? (
+                        {lomba.pemenang && lomba.pemenang.length > 0 ? (
                             <ul className="space-y-2">
                                 {lomba.pemenang.sort((a,b) => a.peringkat - b.peringkat).map(p => (
                                     <li key={p.peringkat} className="flex items-center p-2 rounded-md bg-gray-50 dark:bg-gray-700">
@@ -47,12 +48,13 @@ const Modal: React.FC<{ lomba: Lomba; onClose: () => void }> = ({ lomba, onClose
 const Jadwal: React.FC = () => {
     const [activeTab, setActiveTab] = useState<'Semua' | KategoriLomba>('Semua');
     const [selectedLomba, setSelectedLomba] = useState<Lomba | null>(null);
+    const { lomba: dataLomba, loading } = useData();
 
     const filteredLomba = useMemo(() => {
-        const sorted = dataLomba.sort((a,b) => new Date(a.tanggal).getTime() - new Date(b.tanggal).getTime());
+        const sorted = [...dataLomba].sort((a,b) => new Date(a.tanggal).getTime() - new Date(b.tanggal).getTime());
         if (activeTab === 'Semua') return sorted;
         return sorted.filter(l => l.kategori === activeTab);
-    }, [activeTab]);
+    }, [activeTab, dataLomba]);
 
     const tabs: ('Semua' | KategoriLomba)[] = ['Semua', 'Olahraga', 'Seni'];
     
@@ -72,6 +74,7 @@ const Jadwal: React.FC = () => {
                     ))}
                 </div>
             </div>
+            {loading ? <div className="text-center">Memuat jadwal...</div> :
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredLomba.map((lomba, index) => (
                     <div 
@@ -91,6 +94,7 @@ const Jadwal: React.FC = () => {
                     </div>
                 ))}
             </div>
+            }
             {selectedLomba && <Modal lomba={selectedLomba} onClose={() => setSelectedLomba(null)} />}
         </div>
     );

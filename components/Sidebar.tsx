@@ -124,10 +124,10 @@ const Sidebar: React.FC<SidebarProps> = ({ sidebarOpen, setSidebarOpen }) => {
                                         <NavLink to="/admin/laporan/progress" className={({isActive}) => `${navLinkClass} !p-2 ${isActive ? 'bg-gray-700' : ''}`} onClick={() => setSidebarOpen(false)}>Progress Peserta</NavLink>
                                     </li>
                                     <li>
-                                        <NavLink to="/admin/laporan/juara" className={({isActive}) => `${navLinkClass} !p-2 ${isActive ? 'bg-gray-700' : ''}`} onClick={() => setSidebarOpen(false)}>Juara</NavLink>
+                                        <NavLink to="/admin/laporan/juara" className={({isActive}) => `${navLinkClass} !p-2 ${isActive ? 'bg-gray-700' : ''}`} onClick={() => setSidebarOpen(false)}>Rekap Juara</NavLink>
                                     </li>
                                     <li>
-                                        <NavLink to="/admin/laporan/klasemen" className={({isActive}) => `${navLinkClass} !p-2 ${isActive ? 'bg-gray-700' : ''}`} onClick={() => setSidebarOpen(false)}>Klasemen</NavLink>
+                                        <NavLink to="/admin/laporan/klasemen" className={({isActive}) => `${navLinkClass} !p-2 ${isActive ? 'bg-gray-700' : ''}`} onClick={() => setSidebarOpen(false)}>Rekap Klasemen</NavLink>
                                     </li>
                                 </ul>
                             )}

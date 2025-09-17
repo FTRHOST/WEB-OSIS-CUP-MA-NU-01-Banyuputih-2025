@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
-import { dataPeserta as initialPeserta, dataLomba, kelasList } from '../../data/data';
+import { useData } from '../../context/DataContext';
 import { Peserta, KategoriLomba, Lomba } from '../../types';
 import Swal from 'sweetalert2';
 import KopPanitia from '../../components/KopSurat';
@@ -21,11 +21,12 @@ type PesertaFormInputs = {
 
 const PesertaFormModal: React.FC<{
     onClose: () => void;
-    onSave: (peserta: Peserta) => void;
+    onSave: (peserta: Peserta | Omit<Peserta, 'id'>) => void;
     pesertaToEdit: Peserta | null;
 }> = ({ onClose, onSave, pesertaToEdit }) => {
+    const { lomba: dataLomba, kelasList } = useData();
     const isEditMode = !!pesertaToEdit;
-    const { register, handleSubmit, watch, formState: { errors }, reset, setValue } = useForm<PesertaFormInputs>();
+    const { register, handleSubmit, watch, formState: { errors }, reset } = useForm<PesertaFormInputs>();
     
     const selectedKategori = watch('kategori');
 
@@ -42,12 +43,12 @@ const PesertaFormModal: React.FC<{
         } else {
              reset({ nama: '', kelas: '', kategori: '', lombaId: '', noHp: '' });
         }
-    }, [pesertaToEdit, isEditMode, reset]);
+    }, [pesertaToEdit, isEditMode, reset, dataLomba]);
     
     const filteredLomba = useMemo(() => {
         if (!selectedKategori) return [];
         return dataLomba.filter(l => l.kategori === selectedKategori);
-    }, [selectedKategori]);
+    }, [selectedKategori, dataLomba]);
 
     const onSubmit: SubmitHandler<PesertaFormInputs> = (data) => {
         const selectedLomba = dataLomba.find(l => l.id.toString() === data.lombaId);
@@ -56,7 +57,7 @@ const PesertaFormModal: React.FC<{
             return;
         }
 
-        const savedPeserta: Peserta = {
+        const savedPeserta: Peserta | Omit<Peserta, 'id'> = {
             id: isEditMode ? pesertaToEdit.id : Date.now(),
             nama: data.nama.toUpperCase(),
             kelas: data.kelas,
@@ -95,10 +96,7 @@ const PesertaFormModal: React.FC<{
 
 const ManajemenPeserta: React.FC = () => {
     const { settings } = useSettings();
-    const [peserta, setPeserta] = useState<Peserta[]>(() => {
-        const saved = localStorage.getItem('pesertaData');
-        return saved ? JSON.parse(saved) : initialPeserta.map(p => ({ ...p, nomorUndi: p.nomorUndi ?? undefined }));
-    });
+    const { peserta, lomba: dataLomba, loading, addPeserta, updatePeserta, deletePeserta, acakNomorUndi } = useData();
     const [searchTerm, setSearchTerm] = useState('');
     const [sortKey, setSortKey] = useState<SortKey>('lomba');
     const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
@@ -111,10 +109,6 @@ const ManajemenPeserta: React.FC = () => {
     const [pesertaToEdit, setPesertaToEdit] = useState<Peserta | null>(null);
 
     useEffect(() => {
-        localStorage.setItem('pesertaData', JSON.stringify(peserta));
-    }, [peserta]);
-    
-    useEffect(() => {
         if (selectedKategori) {
             setFilteredLombaList(dataLomba.filter(l => l.kategori === selectedKategori));
             setSelectedLomba('');
@@ -122,7 +116,7 @@ const ManajemenPeserta: React.FC = () => {
             setFilteredLombaList([]);
             setSelectedLomba('');
         }
-    }, [selectedKategori]);
+    }, [selectedKategori, dataLomba]);
 
 
     const handleSort = (key: SortKey) => {
@@ -171,32 +165,17 @@ const ManajemenPeserta: React.FC = () => {
         setIsModalOpen(false);
     };
 
-    const handleSavePeserta = (savedPeserta: Peserta) => {
-        const isDuplicate = peserta.some(p => 
-            p.kelas === savedPeserta.kelas && 
-            p.lomba === savedPeserta.lomba &&
-            p.id !== savedPeserta.id
-        );
-
-        if (isDuplicate) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Pendaftaran Gagal',
-                text: `Kelas ${savedPeserta.kelas} sudah terdaftar pada lomba ${savedPeserta.lomba}.`,
-                confirmButtonColor: '#d33',
-            });
-            return;
-        }
-        
-        const isEditing = peserta.some(p => p.id === savedPeserta.id);
-        if (isEditing) {
-            setPeserta(peserta.map(p => p.id === savedPeserta.id ? savedPeserta : p));
-            Swal.fire('Berhasil!', 'Data peserta telah diperbarui.', 'success');
+    const handleSavePeserta = async (savedPeserta: Peserta | Omit<Peserta, 'id'>) => {
+        let success = false;
+        if ('id' in savedPeserta) {
+          success = await updatePeserta(savedPeserta);
         } else {
-            setPeserta(prev => [...prev, savedPeserta]);
-            Swal.fire('Berhasil!', 'Peserta baru telah ditambahkan.', 'success');
+          success = await addPeserta(savedPeserta);
         }
-        handleCloseModal();
+    
+        if (success) {
+          handleCloseModal();
+        }
     };
 
     const handleDeletePeserta = (id: number) => {
@@ -210,13 +189,12 @@ const ManajemenPeserta: React.FC = () => {
             confirmButtonText: 'Ya, Hapus!'
         }).then((result) => {
             if (result.isConfirmed) {
-                setPeserta(prev => prev.filter(p => p.id !== id));
-                Swal.fire('Dihapus!', 'Data peserta berhasil dihapus.', 'success');
+                deletePeserta(id);
             }
         });
     };
     
-    const acakNomorUndi = () => {
+    const handleAcakNomorUndi = () => {
         Swal.fire({
             title: 'Anda yakin?',
             text: `Ini akan mengacak ulang nomor undi untuk lomba ${selectedLomba}!`,
@@ -228,25 +206,7 @@ const ManajemenPeserta: React.FC = () => {
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
-                const pesertaLombaIni = peserta.filter(p => p.lomba === selectedLomba);
-                const pesertaLain = peserta.filter(p => p.lomba !== selectedLomba);
-
-                // Fisher-Yates (aka Knuth) Shuffle
-                let array = [...pesertaLombaIni];
-                for (let i = array.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [array[i], array[j]] = [array[j], array[i]];
-                }
-                
-                const numbered = array.map((p, index) => ({ ...p, nomorUndi: index + 1 }));
-                
-                setPeserta([...pesertaLain, ...numbered]);
-
-                Swal.fire(
-                    'Berhasil!',
-                    `Nomor undi untuk ${selectedLomba} telah diacak.`,
-                    'success'
-                )
+                acakNomorUndi(selectedLomba);
             }
         })
     }
@@ -358,7 +318,7 @@ const ManajemenPeserta: React.FC = () => {
             
             {selectedKategori === 'Seni' && selectedLomba && (
                  <div className="flex justify-end mb-4">
-                    <button onClick={acakNomorUndi} className="bg-yellow-500 text-white px-4 py-2 rounded-lg hover:bg-yellow-600 transition-colors">
+                    <button onClick={handleAcakNomorUndi} className="bg-yellow-500 text-white px-4 py-2 rounded-lg hover:bg-yellow-600 transition-colors">
                         <i className="fas fa-random mr-2"></i>Acak Nomor Undi ({selectedLomba})
                     </button>
                 </div>
@@ -377,7 +337,9 @@ const ManajemenPeserta: React.FC = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {sortedAndFilteredPeserta.map((p, index) => (
+                        {loading ? (
+                            <tr><td colSpan={6} className="text-center p-8">Memuat data peserta...</td></tr>
+                        ) : sortedAndFilteredPeserta.map((p, index) => (
                             <tr key={p.id} className="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
                                 <td className="px-6 py-4 text-center">{index + 1}</td>
                                 <td className="px-6 py-4 font-bold text-lg text-center">{p.nomorUndi || '-'}</td>
@@ -394,7 +356,7 @@ const ManajemenPeserta: React.FC = () => {
                         ))}
                     </tbody>
                 </table>
-                 {sortedAndFilteredPeserta.length === 0 && <p className="text-center text-gray-500 py-8">Tidak ada data peserta yang cocok.</p>}
+                 { !loading && sortedAndFilteredPeserta.length === 0 && <p className="text-center text-gray-500 py-8">Tidak ada data peserta yang cocok.</p>}
             </div>
             {isModalOpen && <PesertaFormModal onClose={handleCloseModal} onSave={handleSavePeserta} pesertaToEdit={pesertaToEdit} />}
         </div>

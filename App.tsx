@@ -2,6 +2,7 @@ import React from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { SettingsProvider } from './context/SettingsContext';
+import { DataProvider } from './context/DataContext';
 
 // Layouts
 import PublicLayout from './pages/PublicLayout';
@@ -34,43 +35,45 @@ function App() {
     <HashRouter>
       <AuthProvider>
         <SettingsProvider>
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/" element={<PublicLayout />}>
-              <Route index element={<LandingPage />} />
-              <Route path="pendaftaran" element={<Pendaftaran />} />
-              <Route path="jadwal" element={<Jadwal />} />
-              <Route path="klasemen" element={<Klasemen />} />
-              <Route path="kontak" element={<Kontak />} />
-            </Route>
-
-            {/* Auth Route */}
-            <Route path="/login" element={<Login />} />
-
-            {/* Admin Routes */}
-            <Route path="/admin" element={<ProtectedRoute />}>
-              <Route element={<AdminLayout />}>
-                  <Route path="dashboard" element={<Dashboard />} />
-                  <Route path="manajemen-lomba" element={<ManajemenLomba />} />
-                  <Route path="sertifikat-juara" element={<SertifikatJuara />} />
-                  <Route path="manajemen-peserta" element={<ManajemenPeserta />} />
-                  <Route path="berita-acara" element={<BeritaAcara />} />
-                  <Route path="laporan" element={<Laporan />}>
-                      <Route index element={<Navigate to="progress" replace />} />
-                      <Route path="progress" element={<ProgressLaporanPage />} />
-                      <Route path="juara" element={<JuaraLaporanPage />} />
-                      <Route path="klasemen" element={<KlasemenLaporanPage />} />
-                  </Route>
-                  <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-                    <Route path="manajemen-user" element={<ManajemenUser />} />
-                    <Route path="pengaturan" element={<Pengaturan />} />
-                  </Route>
-                  <Route index element={<Navigate to="dashboard" replace />} />
+          <DataProvider>
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<PublicLayout />}>
+                <Route index element={<LandingPage />} />
+                <Route path="pendaftaran" element={<Pendaftaran />} />
+                <Route path="jadwal" element={<Jadwal />} />
+                <Route path="klasemen" element={<Klasemen />} />
+                <Route path="kontak" element={<Kontak />} />
               </Route>
-            </Route>
-            
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+
+              {/* Auth Route */}
+              <Route path="/login" element={<Login />} />
+
+              {/* Admin Routes */}
+              <Route path="/admin" element={<ProtectedRoute />}>
+                <Route element={<AdminLayout />}>
+                    <Route path="dashboard" element={<Dashboard />} />
+                    <Route path="manajemen-lomba" element={<ManajemenLomba />} />
+                    <Route path="sertifikat-juara" element={<SertifikatJuara />} />
+                    <Route path="manajemen-peserta" element={<ManajemenPeserta />} />
+                    <Route path="berita-acara" element={<BeritaAcara />} />
+                    <Route path="laporan" element={<Laporan />}>
+                        <Route index element={<Navigate to="progress" replace />} />
+                        <Route path="progress" element={<ProgressLaporanPage />} />
+                        <Route path="juara" element={<JuaraLaporanPage />} />
+                        <Route path="klasemen" element={<KlasemenLaporanPage />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                      <Route path="manajemen-user" element={<ManajemenUser />} />
+                      <Route path="pengaturan" element={<Pengaturan />} />
+                    </Route>
+                    <Route index element={<Navigate to="dashboard" replace />} />
+                </Route>
+              </Route>
+              
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </DataProvider>
         </SettingsProvider>
       </AuthProvider>
     </HashRouter>

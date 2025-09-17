@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { dataLomba, dataUsers } from '../../data/data';
+import { useData } from '../../context/DataContext';
 import KopPanitia from '../../components/KopSurat';
 import { Lomba } from '../../types';
 import ReactDOMServer from 'react-dom/server';
@@ -24,6 +24,7 @@ const printStyles = `
 `;
 
 const AddBeritaAcaraModal: React.FC<{ onClose: () => void, onSave: (item: Lomba) => void }> = ({ onClose, onSave }) => {
+    const { lomba: dataLomba } = useData();
     const [selectedLombaId, setSelectedLombaId] = useState<string>('');
     const selectedLomba = dataLomba.find(l => l.id.toString() === selectedLombaId);
 
@@ -50,7 +51,7 @@ const AddBeritaAcaraModal: React.FC<{ onClose: () => void, onSave: (item: Lomba)
                         <div className="p-4 border rounded-md bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
                             <p><strong>Lomba:</strong> {selectedLomba.nama}</p>
                             <p><strong>Tanggal:</strong> {new Date(selectedLomba.tanggal).toLocaleDateString('id-ID', {day: '2-digit', month: 'long', year: 'numeric'})}</p>
-                            <p><strong>Juara:</strong> {selectedLomba.pemenang.length > 0 ? `${selectedLomba.pemenang.length} pemenang diinput` : 'Belum diinput'}</p>
+                            <p><strong>Juara:</strong> {selectedLomba.pemenang && selectedLomba.pemenang.length > 0 ? `${selectedLomba.pemenang.length} pemenang diinput` : 'Belum diinput'}</p>
                         </div>
                     )}
                 </div>
@@ -65,6 +66,7 @@ const AddBeritaAcaraModal: React.FC<{ onClose: () => void, onSave: (item: Lomba)
 
 const BeritaAcara: React.FC = () => {
     const { settings } = useSettings();
+    const { users: dataUsers } = useData();
     const [beritaAcaraList, setBeritaAcaraList] = useState<BeritaAcaraItem[]>(() => {
         const saved = localStorage.getItem('beritaAcaraList');
         return saved ? JSON.parse(saved) : [];
@@ -88,7 +90,7 @@ const BeritaAcara: React.FC = () => {
     const handlePrint = (item: BeritaAcaraItem) => {
         const koordinator = item.koordinatorId ? dataUsers.find(u => u.id === item.koordinatorId) : null;
 
-        const pemenangTable = item.pemenang.length > 0 ? `
+        const pemenangTable = item.pemenang && item.pemenang.length > 0 ? `
             <table>
                 <thead class="bg-gray-200"><tr><th class="text-center">Peringkat</th><th>Nama</th><th>Kelas</th></tr></thead>
                 <tbody>

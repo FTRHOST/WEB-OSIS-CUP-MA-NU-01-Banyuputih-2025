@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import ReactDOMServer from 'react-dom/server';
-import { dataLomba } from '../../data/data';
+import { useData } from '../../context/DataContext';
 import { Lomba, Pemenang } from '../../types';
 import SertifikatTemplate from '../../components/SertifikatTemplate';
 
 const SertifikatJuara: React.FC = () => {
+    const { lomba: dataLomba, loading } = useData();
     const [selectedLombaId, setSelectedLombaId] = useState<string>('');
 
     const lombaDenganPemenang = dataLomba.filter(l => l.pemenang && l.pemenang.length > 0);
@@ -77,7 +78,8 @@ const SertifikatJuara: React.FC = () => {
                 </select>
             </div>
 
-            {selectedLomba ? (
+            {loading ? <div className="text-center p-8">Memuat data pemenang...</div> :
+            selectedLomba ? (
                 <div>
                     <h2 className="text-xl font-semibold mb-4">Daftar Pemenang: {selectedLomba.nama}</h2>
                     <div className="overflow-x-auto">
